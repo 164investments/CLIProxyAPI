@@ -6,7 +6,8 @@
 # (cmd/proxy-switch), which sends every request to the M1 while it is healthy
 # and to this Mac's identical proxy otherwise, so running sessions fail over and
 # back without a restart. Without the switch, the launch probes the M1 tunnel
-# once and falls back to the local proxy for the whole session.
+# once and falls back to the local proxy for the whole session. When no proxy
+# serves models, the launch runs the agent with this Mac's own sign-in.
 # CLIPROXY_ROUTE=switch, m1, or local forces one route, and
 # CLIPROXY_ROUTE=direct skips the proxy.
 #
@@ -47,10 +48,15 @@ use_local() { base_url="$local_url"; key_file="$config_dir/client-api-key"; }
 # The switch accepts the local key and substitutes each proxy's own key.
 use_switch() { base_url="$switch_url"; key_file="$config_dir/client-api-key"; }
 
-if [ "${CLIPROXY_ROUTE:-}" = direct ]; then
+# Run the agent with this Mac's own sign-in, without the proxy.
+run_direct() {
   unset ANTHROPIC_BASE_URL ANTHROPIC_AUTH_TOKEN CLIPROXY_SELECTED
   [ "$agent" = claude ] && exec "$claude_exec" "$@"
   exec codex "$@"
+}
+
+if [ "${CLIPROXY_ROUTE:-}" = direct ]; then
+  run_direct "$@"
 fi
 
 # An outer launcher already chose the route; cmux's wrapper re-enters here.
@@ -71,9 +77,9 @@ case "${CLIPROXY_ROUTE:-auto}" in
         if proxy_ready "$base_url" "$key_file"; then
           printf '%s: M1 proxy unreachable; using the local proxy on this Mac.\n' "$agent" >&2
         else
-          printf '%s: neither the M1 proxy (%s) nor the local proxy (%s) has usable models.\n' "$agent" "$m1_url" "$local_url" >&2
-          printf 'Sign in locally with cliproxy-local-login, or run %s-m5 for the direct client.\n' "$agent" >&2
-          exit 1
+          # Both routes can reach the same proxy host, so keep the agent working on this Mac's own sign-in.
+          printf '%s: neither the M1 proxy (%s) nor the local proxy (%s) has usable models; running with this Mac'"'"'s own sign-in instead.\n' "$agent" "$m1_url" "$local_url" >&2
+          run_direct "$@"
         fi
       fi
     fi
