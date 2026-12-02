@@ -87,11 +87,19 @@ class ProxyAgentTests(unittest.TestCase):
         self.assertIn(f'model_providers.cliproxy_m1.base_url="{LOCAL}/v1"', call["args"])
         self.assertEqual(call["args"][-2:], ["resume", "--last"])
 
-    def test_fails_clearly_when_no_proxy_is_usable(self):
-        result = self.run_agent("claude", healthy="")
-        self.assertEqual(result.returncode, 1)
-        self.assertEqual(result.stdout, "")
-        self.assertIn("cliproxy-local-login", result.stderr)
+    def test_runs_direct_when_no_proxy_is_usable(self):
+        extra = {"ANTHROPIC_AUTH_TOKEN": "stale", "ANTHROPIC_BASE_URL": M1}
+        result = self.run_agent("claude", "--resume", "abc", healthy="", name="claude-proxy", extra=extra)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        call = json.loads(result.stdout)
+        self.assertEqual((call["base"], call["token"], call.get("real"), call["args"]), (None, None, True, ["--resume", "abc"]))
+        self.assertIn("own sign-in", result.stderr)
+
+    def test_codex_runs_direct_when_no_proxy_is_usable(self):
+        result = self.run_agent("codex", "resume", "--last", healthy="")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        call = json.loads(result.stdout)
+        self.assertEqual((call["codex_key"], call["args"]), (None, ["resume", "--last"]))
 
     def test_forced_route_skips_probe(self):
         result = self.run_agent("claude", healthy="", route="local")
