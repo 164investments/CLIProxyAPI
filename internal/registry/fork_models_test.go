@@ -16,40 +16,48 @@ func modelIDs(models []*ModelInfo) map[string]*ModelInfo {
 
 func TestEmbeddedCatalogIncludesForkCodexModels(t *testing.T) {
 	data := getModels()
-	for name, section := range map[string][]*ModelInfo{
-		"codex-team": data.CodexTeam,
-		"codex-plus": data.CodexPlus,
-		"codex-pro":  data.CodexPro,
-	} {
-		if _, ok := modelIDs(section)["gpt-6.2-sol"]; !ok {
-			t.Fatalf("%s is missing gpt-6.2-sol", name)
+	for _, wantID := range []string{"gpt-6.3-astra", "gpt-6.2-sol"} {
+		for name, section := range map[string][]*ModelInfo{
+			"codex-team": data.CodexTeam,
+			"codex-plus": data.CodexPlus,
+			"codex-pro":  data.CodexPro,
+		} {
+			if _, ok := modelIDs(section)[wantID]; !ok {
+				t.Fatalf("%s is missing %s", name, wantID)
+			}
 		}
-	}
-	if _, ok := modelIDs(data.CodexFree)["gpt-6.2-sol"]; ok {
-		t.Fatalf("codex-free should not list gpt-6.2-sol")
+		if _, ok := modelIDs(data.CodexFree)[wantID]; ok {
+			t.Fatalf("codex-free should not list %s", wantID)
+		}
 	}
 }
 
 func TestApplyForkModelsKeepsUpstreamDefinition(t *testing.T) {
-	upstream := &ModelInfo{ID: "gpt-6.2-sol", DisplayName: "Upstream"}
-	data := &staticModelsJSON{CodexPro: []*ModelInfo{upstream}}
+	upstream63 := &ModelInfo{ID: "gpt-6.3-astra", DisplayName: "Upstream 6.3"}
+	upstream62 := &ModelInfo{ID: "gpt-6.2-sol", DisplayName: "Upstream 6.2"}
+	data := &staticModelsJSON{CodexPro: []*ModelInfo{upstream63, upstream62}}
 	applyForkModels(data)
 	applyForkModels(data)
 
-	count := 0
-	for _, m := range data.CodexPro {
-		if m.ID == "gpt-6.2-sol" {
-			count++
-			if m.DisplayName != "Upstream" {
-				t.Fatalf("overlay replaced the upstream definition: %q", m.DisplayName)
+	for wantID, wantName := range map[string]string{
+		"gpt-6.3-astra": "Upstream 6.3",
+		"gpt-6.2-sol":   "Upstream 6.2",
+	} {
+		count := 0
+		for _, m := range data.CodexPro {
+			if m.ID == wantID {
+				count++
+				if m.DisplayName != wantName {
+					t.Fatalf("overlay replaced the upstream definition for %s: %q", wantID, m.DisplayName)
+				}
 			}
 		}
-	}
-	if count != 1 {
-		t.Fatalf("gpt-6.2-sol listed %d times, want 1", count)
-	}
-	if _, ok := modelIDs(data.CodexTeam)["gpt-6.2-sol"]; !ok {
-		t.Fatalf("overlay was not added to codex-team")
+		if count != 1 {
+			t.Fatalf("%s listed %d times, want 1", wantID, count)
+		}
+		if _, ok := modelIDs(data.CodexTeam)[wantID]; !ok {
+			t.Fatalf("overlay was not added to codex-team for %s", wantID)
+		}
 	}
 }
 
@@ -62,8 +70,10 @@ func TestCodexClientCatalogIncludesForkModels(t *testing.T) {
 	for _, m := range payload.Models {
 		slugs[m["slug"].(string)] = true
 	}
-	if !slugs["gpt-6.2-sol"] || !slugs["gpt-6.1-sol"] {
-		t.Fatalf("catalog slugs = %v, want gpt-6.2-sol and gpt-6.1-sol", slugs)
+	for _, want := range []string{"gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.1-sol"} {
+		if !slugs[want] {
+			t.Fatalf("catalog slugs = %v, want %s", slugs, want)
+		}
 	}
 }
 
@@ -73,7 +83,7 @@ func TestApplyForkCodexClientModelsIsNoOpWhenUpstreamHasSlug(t *testing.T) {
 		t.Fatalf("apply: %v", err)
 	}
 	if bytes.Equal(merged, embeddedCodexClientModelsJSON) {
-		t.Fatalf("expected the overlay to add gpt-6.2-sol to the embedded catalog")
+		t.Fatalf("expected the overlay to add fork models to the embedded catalog")
 	}
 	again, err := applyForkCodexClientModels(merged)
 	if err != nil {
