@@ -85,6 +85,7 @@ class ProxyAgentTests(unittest.TestCase):
         call = json.loads(result.stdout)
         self.assertEqual(call["codex_key"], "local-key")
         self.assertIn(f'model_providers.cliproxy_m1.base_url="{LOCAL}/v1"', call["args"])
+        self.assertIn(f'model_providers.cliproxy_m1.model_catalog_url="{LOCAL}/v1/codex/models"', call["args"])
         self.assertEqual(call["args"][-2:], ["resume", "--last"])
 
     def test_runs_direct_when_no_proxy_is_usable(self):

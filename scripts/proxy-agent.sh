@@ -106,6 +106,7 @@ exec codex \
   -c 'model_provider="cliproxy_m1"' \
   -c 'model_providers.cliproxy_m1.name="CLI Proxy"' \
   -c "model_providers.cliproxy_m1.base_url=\"$base_url/v1\"" \
+  -c "model_providers.cliproxy_m1.model_catalog_url=\"$base_url/v1/codex/models\"" \
   -c 'model_providers.cliproxy_m1.env_key="CLIPROXY_API_KEY"' \
   -c 'model_providers.cliproxy_m1.wire_api="responses"' \
   -c 'model_providers.cliproxy_m1.requires_openai_auth=false' \
