@@ -382,5 +382,49 @@ func TestCodexClientModelsApplyPatchRouting(t *testing.T) {
 	assertPatch(t, handler.codexClientModelsResponse("0.153.4"), "gpt-5.5", nil)
 	withoutManager := NewOpenAIAPIHandler(handlers.NewBaseAPIHandlers(enabledCfg, nil))
 	assertPatch(t, withoutManager.codexClientModelsResponse("0.153.4"), "catalog-patch-synthetic", nil)
+}
 
+func TestCodexOnlyClientModelsResponseFiltersToCodexProvider(t *testing.T) {
+	modelRegistry := registry.GetGlobalRegistry()
+	codexClient := "codex-only-filter-codex-client"
+	claudeClient := "codex-only-filter-claude-client"
+	antigravityClient := "codex-only-filter-antigravity-client"
+
+	modelRegistry.RegisterClient(codexClient, "codex", []*registry.ModelInfo{
+		{ID: "gpt-6.3-astra", Object: "model", OwnedBy: "openai", Type: "openai"},
+	})
+	modelRegistry.RegisterClient(claudeClient, "claude", []*registry.ModelInfo{
+		{ID: "claude-opus-5-5-codex-only-test", Object: "model", OwnedBy: "anthropic", Type: "claude"},
+	})
+	modelRegistry.RegisterClient(antigravityClient, "antigravity", []*registry.ModelInfo{
+		{ID: "gemini-4-neon-codex-only-test", Object: "model", OwnedBy: "google", Type: "antigravity"},
+	})
+	t.Cleanup(func() {
+		modelRegistry.UnregisterClient(codexClient)
+		modelRegistry.UnregisterClient(claudeClient)
+		modelRegistry.UnregisterClient(antigravityClient)
+	})
+
+	handler := NewOpenAIAPIHandler(handlers.NewBaseAPIHandlers(&config.SDKConfig{}, nil))
+	response := handler.codexOnlyClientModelsResponse("0.177.1")
+	models, ok := response["models"].([]map[string]any)
+	if !ok {
+		t.Fatalf("expected models slice, got %T", response["models"])
+	}
+
+	slugs := make(map[string]bool, len(models))
+	for _, entry := range models {
+		if slug, ok := entry["slug"].(string); ok {
+			slugs[slug] = true
+		}
+	}
+	if !slugs["gpt-6.3-astra"] {
+		t.Fatalf("expected gpt-6.3-astra in codex-only catalog, got %v", slugs)
+	}
+	if slugs["claude-opus-5-5-codex-only-test"] {
+		t.Fatalf("claude model leaked into codex-only catalog: %v", slugs)
+	}
+	if slugs["gemini-4-neon-codex-only-test"] {
+		t.Fatalf("antigravity model leaked into codex-only catalog: %v", slugs)
+	}
 }
