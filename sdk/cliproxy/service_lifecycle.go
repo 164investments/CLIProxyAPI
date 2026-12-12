@@ -207,6 +207,9 @@ func (s *Service) Run(ctx context.Context) error {
 	}
 
 	s.registerModelRefreshCallback()
+	if !homeEnabled && s.coreManager != nil {
+		s.startLiveModelDiscovery(ctx)
+	}
 
 	select {
 	case <-ctx.Done():

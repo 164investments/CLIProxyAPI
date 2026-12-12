@@ -21,6 +21,7 @@ type codexClientModelsPayload struct {
 
 type codexClientModelsStore struct {
 	mu       sync.RWMutex
+	base     []byte
 	data     []byte
 	revision uint64
 }
@@ -58,17 +59,27 @@ func loadCodexClientModelsFromBytes(data []byte, source string) (bool, error) {
 	if err := ValidateCodexClientModelsJSON(data); err != nil {
 		return false, fmt.Errorf("%s: %w", source, err)
 	}
-	data, err := applyForkCodexClientModels(data)
+	baseCopy := append([]byte(nil), data...)
+
+	liveCodexClientMu.RLock()
+	defer liveCodexClientMu.RUnlock()
+
+	out, err := applyForkCodexClientModels(baseCopy)
 	if err != nil {
 		return false, fmt.Errorf("%s: %w", source, err)
 	}
-	if err = ValidateCodexClientModelsJSON(data); err != nil {
-		return false, fmt.Errorf("%s: with fork models: %w", source, err)
+	out, err = mergeCodexClientModelOverlay(out, liveCodexClientOverlay)
+	if err != nil {
+		return false, fmt.Errorf("%s: with live models: %w", source, err)
+	}
+	if err = ValidateCodexClientModelsJSON(out); err != nil {
+		return false, fmt.Errorf("%s: with overlay models: %w", source, err)
 	}
 
-	cloned := append([]byte(nil), data...)
+	cloned := append([]byte(nil), out...)
 	codexClientCatalogStore.mu.Lock()
 	defer codexClientCatalogStore.mu.Unlock()
+	codexClientCatalogStore.base = baseCopy
 	if bytes.Equal(codexClientCatalogStore.data, cloned) {
 		return false, nil
 	}

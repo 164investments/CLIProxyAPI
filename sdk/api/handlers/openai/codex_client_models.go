@@ -25,6 +25,9 @@ func (h *OpenAIAPIHandler) buildCodexClientModelsResponse(models []map[string]an
 	if len(clientVersion) > 0 {
 		version = clientVersion[0]
 	}
+	if version != "" {
+		registry.ObserveCodexClientVersion(version)
+	}
 	optimizeMultiAgentV2 := h != nil && h.Cfg != nil && h.Cfg.Client.Codex.OptimizeMultiAgentV2
 	var applyPatchCapabilityForModel codexmodels.ApplyPatchCapabilityForModelFunc
 	if h != nil && h.Cfg != nil && h.Cfg.Client.Codex.EnableApplyPatch {
