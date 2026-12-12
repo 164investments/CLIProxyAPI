@@ -30,6 +30,7 @@ var embeddedModelsJSON []byte
 
 type modelStore struct {
 	mu   sync.RWMutex
+	base *staticModelsJSON
 	data *staticModelsJSON
 }
 
@@ -114,27 +115,13 @@ func tryStartupRefresh(ctx context.Context) {
 }
 
 func tryRefreshModels(ctx context.Context, label string) {
-	oldData := getModels()
-
 	parsed, url := fetchModelsFromRemote(ctx)
 	if parsed == nil {
 		log.Warnf("%s: fetch failed from all URLs, keeping current data", label)
 		return
 	}
 
-	if len(parsed.Meta) == 0 && oldData != nil && len(oldData.Meta) > 0 {
-		parsed.Meta = oldData.Meta
-	}
-	applyForkModels(parsed)
-
-	// Detect changes before updating store.
-	changed := detectChangedProviders(oldData, parsed)
-
-	// Update store with new data regardless.
-	modelsCatalogStore.mu.Lock()
-	modelsCatalogStore.data = parsed
-	modelsCatalogStore.mu.Unlock()
-
+	changed := commitBaseModels(parsed)
 	if len(changed) == 0 {
 		log.Infof("%s completed from %s, no changes detected", label, url)
 		return
@@ -322,11 +309,7 @@ func loadModelsFromBytes(data []byte, source string) error {
 	if err := validateModelsCatalog(&parsed); err != nil {
 		return fmt.Errorf("%s: validate models catalog: %w", source, err)
 	}
-	applyForkModels(&parsed)
-
-	modelsCatalogStore.mu.Lock()
-	modelsCatalogStore.data = &parsed
-	modelsCatalogStore.mu.Unlock()
+	_ = commitBaseModels(&parsed)
 	return nil
 }
 

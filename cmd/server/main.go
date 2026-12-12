@@ -861,6 +861,7 @@ func modelCatalogUpdaterPlan(localModel, homeEnabled bool) (startModels, startCo
 }
 
 func startModelCatalogUpdaters(localModel, homeEnabled bool) {
+	registry.SetLocalModelOnly(localModel)
 	startModels, startCodexClient, startDevin := modelCatalogUpdaterPlan(localModel, homeEnabled)
 	if startCodexClient {
 		registry.StartCodexClientModelsUpdater(context.Background())
