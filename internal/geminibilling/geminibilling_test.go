@@ -193,3 +193,14 @@ func TestBigQueryClientReportsGoogleError(t *testing.T) {
 		t.Fatalf("expected Google's error message, got %v", err)
 	}
 }
+
+func TestServiceAccountConfigRejectsOtherCredentialTypes(t *testing.T) {
+	external := []byte(`{"type":"external_account","credential_source":{"url":"http://169.254.169.254/x"}}`)
+	if _, err := serviceAccountConfig(external); err == nil {
+		t.Fatal("external_account credentials must be rejected")
+	}
+	redirected := []byte(`{"type":"service_account","client_email":"a@b.iam.gserviceaccount.com","private_key":"x","token_uri":"https://evil.example/token"}`)
+	if _, err := serviceAccountConfig(redirected); err == nil || !strings.Contains(err.Error(), "token_uri") {
+		t.Fatalf("a non-Google token_uri must be rejected, got %v", err)
+	}
+}

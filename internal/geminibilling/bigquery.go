@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -12,8 +13,10 @@ import (
 	"strconv"
 	"time"
 
+	log "github.com/sirupsen/logrus"
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/google"
+	"golang.org/x/oauth2/jwt"
 )
 
 const bigQueryReadScope = "https://www.googleapis.com/auth/bigquery.readonly"
@@ -33,27 +36,52 @@ type bigQueryClient struct {
 	baseURL string
 }
 
+const googleTokenURL = "https://oauth2.googleapis.com/token"
+
 func newBigQueryClient(_ context.Context, credentialsFile string) (Querier, error) {
-	var creds *google.Credentials
+	var source oauth2.TokenSource
 	if credentialsFile != "" {
 		data, errRead := os.ReadFile(credentialsFile)
 		if errRead != nil {
-			return nil, fmt.Errorf("read credentials file: %w", errRead)
+			log.WithError(errRead).Warn("gemini billing: read credentials file")
+			return nil, errors.New("credentials file can't be read")
 		}
-		parsed, errParse := google.CredentialsFromJSON(context.Background(), data, bigQueryReadScope)
+		jwtConfig, errParse := serviceAccountConfig(data)
 		if errParse != nil {
-			return nil, fmt.Errorf("parse credentials file: %w", errParse)
+			return nil, errParse
 		}
-		creds = parsed
+		source = jwtConfig.TokenSource(context.Background())
 	} else {
 		found, errFind := google.FindDefaultCredentials(context.Background(), bigQueryReadScope)
 		if errFind != nil {
-			return nil, fmt.Errorf("no credentials-file and no default credentials: %w", errFind)
+			log.WithError(errFind).Warn("gemini billing: default credentials")
+			return nil, errors.New("no credentials-file set and no default Google credentials found")
 		}
-		creds = found
+		source = found.TokenSource
 	}
-	client := oauth2.NewClient(context.Background(), creds.TokenSource)
+	client := oauth2.NewClient(context.Background(), source)
 	return &bigQueryClient{http: client, baseURL: "https://bigquery.googleapis.com/bigquery/v2"}, nil
+}
+
+// serviceAccountConfig accepts only a service account key that gets its tokens
+// from Google, so an edited config can't point the proxy at other URLs or files.
+func serviceAccountConfig(data []byte) (*jwt.Config, error) {
+	var meta struct {
+		Type     string `json:"type"`
+		TokenURI string `json:"token_uri"`
+	}
+	if errJSON := json.Unmarshal(data, &meta); errJSON != nil || meta.Type != "service_account" {
+		return nil, errors.New("credentials file must be a service account key")
+	}
+	if meta.TokenURI != "" && meta.TokenURI != googleTokenURL {
+		return nil, errors.New("credentials file token_uri must be " + googleTokenURL)
+	}
+	jwtConfig, errParse := google.JWTConfigFromJSON(data, bigQueryReadScope)
+	if errParse != nil {
+		return nil, errors.New("credentials file is not a valid service account key")
+	}
+	jwtConfig.TokenURL = googleTokenURL
+	return jwtConfig, nil
 }
 
 type queryParameter struct {
