@@ -1110,6 +1110,20 @@ observability:
     enable: false
     addr: "127.0.0.1:8316"
 
+  # Google-billed Gemini spend per project for the management Usage page, read from each
+  # billing account's standard usage cost export to BigQuery (it runs a few hours behind).
+  # The service account needs BigQuery Data Viewer on each export dataset and BigQuery Job
+  # User on each job project (defaults to the export table's project).
+  # gemini-billing:
+  #   enabled: true
+  #   credentials-file: "/path/to/gemini-billing-reader.json" # empty = Application Default Credentials
+  #   refresh-interval: "30m"
+  #   projects:
+  #     - project-id: "my-gemini-project"
+  #       label: "Team"
+  #       cap-usd: 95
+  #       export-table: "billing-project.billing_export.gcp_billing_export_v1_XXXXXX_XXXXXX_XXXXXX"
+
 # Standard dynamic library plugins are trusted in-process code. They are disabled by default.
 # Build Go examples with go build -buildmode=c-shared for the target GOOS/GOARCH.
 # Other languages can implement the same C ABI and JSON method protocol.

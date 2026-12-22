@@ -44,6 +44,9 @@ type Config struct {
 	// Pprof config controls the optional pprof HTTP debug server.
 	Pprof PprofConfig `yaml:"pprof" json:"pprof"`
 
+	// GeminiBilling shows Google-billed Gemini spend per project from the billing export.
+	GeminiBilling GeminiBillingConfig `yaml:"gemini-billing" json:"gemini-billing"`
+
 	// Discovery configures local network mDNS / DNS-SD service advertising.
 	Discovery DiscoveryConfig `yaml:"discovery" json:"discovery"`
 
