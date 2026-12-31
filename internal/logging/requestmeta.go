@@ -23,6 +23,11 @@ type ClientRequestMetadata struct {
 	NodeKind         string
 	IsFork           bool
 	IsCompaction     bool
+	User             string
+	Project          string
+	Business         string
+	Computer         string
+	Feature          string
 }
 
 type responseStatusHolder struct {

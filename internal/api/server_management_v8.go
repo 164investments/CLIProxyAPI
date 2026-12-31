@@ -39,6 +39,10 @@ func (s *Server) registerManagementV8Routes() {
 	v8.GET("/observability/logs/errors/:name", s.mgmt.DownloadRequestErrorLog)
 	v8.GET("/observability/logs/requests/:id", s.mgmt.GetRequestLogByID)
 	v8.GET("/observability/usage/api-keys", s.mgmt.GetAPIKeyUsage)
+	v8.GET("/observability/usage/attribution", s.mgmt.GetUsageAttribution)
+	v8.GET("/observability/usage/timeseries", s.mgmt.GetUsageTimeseries)
+	v8.GET("/observability/usage/diagnostics", s.mgmt.GetUsageDiagnostics)
+	v8.GET("/observability/usage/recent", s.mgmt.GetUsageRecent)
 	v8.GET("/observability/usage/queue", s.mgmt.GetUsageQueue)
 
 	v8.GET("/credentials", s.mgmt.ListAuthFiles)

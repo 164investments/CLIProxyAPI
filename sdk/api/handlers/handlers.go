@@ -518,6 +518,16 @@ func (h *BaseAPIHandler) GetContextWithCancel(handler interfaces.APIHandler, c *
 	}
 	if c != nil && c.Request != nil {
 		sessionID, parentSessionID := extractSessionIDsFromRequest(c.Request)
+		if sessionID == "" {
+			sessionID = strings.TrimSpace(c.GetHeader("X-CPA-Session"))
+		}
+		feature := strings.TrimSpace(c.GetHeader("X-CPA-Feature"))
+		if feature == "" {
+			feature = strings.TrimSpace(c.GetHeader("X-CPA-Workflow"))
+		}
+		if feature == "" {
+			feature = strings.TrimSpace(c.GetHeader("X-CPA-Task"))
+		}
 		newCtx = logging.WithClientRequestMetadata(newCtx, logging.ClientRequestMetadata{
 			ClientIP:         requestClientIP(c.Request),
 			ResolvedClientIP: strings.TrimSpace(c.ClientIP()),
@@ -525,6 +535,11 @@ func (h *BaseAPIHandler) GetContextWithCancel(handler interfaces.APIHandler, c *
 			UserAgent:        strings.TrimSpace(c.Request.UserAgent()),
 			SessionID:        sessionID,
 			ParentSessionID:  parentSessionID,
+			User:             strings.TrimSpace(c.GetHeader("X-CPA-User")),
+			Project:          strings.TrimSpace(c.GetHeader("X-CPA-Project")),
+			Business:         strings.TrimSpace(c.GetHeader("X-CPA-Business")),
+			Computer:         strings.TrimSpace(c.GetHeader("X-CPA-Computer")),
+			Feature:          feature,
 		})
 	}
 	newCtx = logging.WithResponseStatusHolder(newCtx)
