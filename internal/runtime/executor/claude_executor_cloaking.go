@@ -1711,12 +1711,25 @@ const claudeCacheControlTTL1h = "1h"
 // suppress system/latest-user breakpoints. Callers still run enforceCacheControlLimit.
 // See: https://docs.anthropic.com/en/docs/build-with-claude/prompt-caching
 func ensureCacheControl(payload []byte) []byte {
+	return injectMessagesCacheControl(ensurePrefixCacheControl(payload))
+}
+
+// ensurePrefixCacheControl is ensureCacheControl without the rolling message breakpoint.
+func ensurePrefixCacheControl(payload []byte) []byte {
 	if !claudePayloadHasCacheableSystem(payload) {
 		payload = injectToolsCacheControl(payload)
 	}
-	payload = injectSystemCacheControl(payload)
-	payload = injectMessagesCacheControl(payload)
-	return payload
+	return injectSystemCacheControl(payload)
+}
+
+// isClaudeOneShotWithCallerCache reports whether an uncloaked payload is a single
+// user message without tools whose caller placed its own cache breakpoints. No later
+// turn reads that message back, so a rolling breakpoint on it only adds the cache
+// write premium to content the caller left uncached.
+func isClaudeOneShotWithCallerCache(payload []byte) bool {
+	return gjson.GetBytes(payload, "messages.#").Int() == 1 &&
+		gjson.GetBytes(payload, "tools.#").Int() == 0 &&
+		countCacheControls(payload) > 0
 }
 
 // claudePayloadHasCacheableSystem reports whether the payload has a system prompt

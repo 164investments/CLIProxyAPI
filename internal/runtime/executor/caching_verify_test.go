@@ -698,3 +698,47 @@ func TestClaudeExecutorCloakedRollingCacheBreakpointAdvances(t *testing.T) {
 		t.Fatalf("cache_control count = %d, want at most 4: %s", total, longBody)
 	}
 }
+
+// A one-shot caller that marks only its instructions must not pay to cache the
+// message that no later turn reads. Every other shape keeps the rolling breakpoint.
+func TestClaudeExecutorOneShotCallerCacheSkipsRollingBreakpoint(t *testing.T) {
+	const markedSystem = `"system":[{"type":"text","text":"RULEBOOK","cache_control":{"type":"ephemeral"}}],`
+	const oneMessage = `"messages":[{"role":"user","content":"EVIDENCE"}]`
+	tests := []struct {
+		name       string
+		fields     string
+		wantMarked bool
+	}{
+		{"one shot with marked system", markedSystem + oneMessage, false},
+		{"one shot without caller markers", `"system":"RULEBOOK",` + oneMessage, true},
+		{"first turn of a tool loop", markedSystem + `"tools":[{"name":"t","input_schema":{"type":"object"}}],` + oneMessage, true},
+		{"later turn of a chat", markedSystem + `"messages":[{"role":"user","content":"q"},{"role":"assistant","content":"a"},{"role":"user","content":"EVIDENCE"}]`, true},
+	}
+	for _, tt := range tests {
+		for _, stream := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/stream=%t", tt.name, stream), func(t *testing.T) {
+				payload := []byte(`{"model":"claude-opus-5","max_tokens":100,` + tt.fields + `}`)
+				body := executeClaudeContextManagementRequest(t, &config.Config{}, payload, stream)
+				marked := map[string]bool{}
+				gjson.GetBytes(body, "messages").ForEach(func(_, message gjson.Result) bool {
+					content := message.Get("content")
+					if content.Type == gjson.String {
+						marked[content.String()] = false
+						return true
+					}
+					content.ForEach(func(_, block gjson.Result) bool {
+						marked[block.Get("text").String()] = block.Get("cache_control").Exists()
+						return true
+					})
+					return true
+				})
+				if got, sent := marked["EVIDENCE"]; !sent || got != tt.wantMarked {
+					t.Errorf("final message marked = %t, want %t: %s", got, tt.wantMarked, body)
+				}
+				if !marked["RULEBOOK"] {
+					t.Errorf("caller instructions lost their breakpoint: %s", body)
+				}
+			})
+		}
+	}
+}
