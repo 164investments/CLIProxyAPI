@@ -97,6 +97,10 @@ retain the corresponding business operation's fields.
 | `/observability/logs/errors/<name>` | GET | Download an error-log file. |
 | `/observability/logs/requests/<id>` | GET | Get a request log. |
 | `/observability/usage/api-keys` | GET | Get API-key usage. |
+| `/observability/usage/attribution` | GET | Query usage attribution grouped and filtered by actor, user, project, feature, model, account, user_agent, reasoning_effort, status_code, endpoint, or session. |
+| `/observability/usage/timeseries` | GET | Query hourly or daily usage time series with optional split_by breakdown. |
+| `/observability/usage/diagnostics` | GET | Get usage summary, culprit alerts, actor-by-model matrix, top sessions, and unlabeled keys. |
+| `/observability/usage/recent` | GET | Inspect recent usage attribution events with optional filters. |
 | `/observability/usage/queue` | GET | Get queued usage events. |
 | `/credentials` | GET, POST, DELETE | List, upload, or delete credential files. |
 | `/credentials/models` | GET | Get credential models. |
